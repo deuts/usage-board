@@ -1,4 +1,6 @@
 .env
+compose.yml
+compose.override.yml
 data/
 *.key
 *.hash
