@@ -10,11 +10,33 @@ A small self-hosted page that shows your AI plan usage as bars, one card per acc
 | SuperGrok | weekly |
 | GLM (Z.ai coding plan) | 5-hour, weekly |
 
-Each bar has a thin line for how far through the window the clock is. The bar is **green** while usage is at or behind that line and **red** once it runs ahead. A bar with no reset time has no line and stays green below 90%. Each card shows the reset time and when the figures were fetched.
+## Features
 
-**Two views.** `/` is the compact view: one narrow column, one line per bar ("5-hour 33% · 41% of time … resets in 2h 5m"), thin bars, "5m ago" per card and a Refresh link. `/?view=detailed` is the wide card view, with reset dates, fetch times and a Fetch now link per card.
+**See where you stand**
+- **Pace marker on every bar.** A thin line shows how far through the window the clock is. The bar is **green** while usage is at or behind that line and **red** once it runs ahead, so you can tell at a glance whether you'll run out before the reset. A bar with no reset time has no line and stays green below 90%.
+- **Reset times and freshness.** Each card shows when each window resets ("resets in 2d 3h") and how old the figures are ("5m ago").
+- **Two views.** `/` is the compact view: one narrow column, one line per bar, thin bars and a Refresh link, handy on a phone or in a side panel. `/?view=detailed` is the wide card view, with full reset dates, fetch times and a Fetch now link per card.
+- **Warnings before things break.** A Claude login expires 28 days after sign-in: the card turns amber 7 days ahead and red 2 days ahead, with a link to log in again. GLM can warn 7 days before your plan's end date.
+- **Light and dark** follow your system setting.
 
-**No background work.** Figures are fetched only when the page is opened or reloaded, then kept for 4 minutes (`CACHE_SECONDS`). **Fetch now** on a card skips the cache, but still makes at most one call a minute per account. There is no cron job, timer or polling.
+**Light on the providers**
+- **No background work.** Figures are fetched only when the page is opened or reloaded, then kept for 4 minutes (`CACHE_SECONDS`). **Fetch now** skips the cache but still makes at most one call a minute per account. No cron job, timer or polling.
+- **Failures stay contained.** If one provider's endpoint fails or changes, only its card shows an error, with the last good figures greyed out underneath.
+
+**Easy to set up accounts**
+- **Log in from the browser.** Claude: open a link, sign in, paste the code back. ChatGPT and SuperGrok: open a link, enter a short code, approve; the page notices by itself. GLM: paste an API key. No CLI needs to be installed anywhere.
+- **Uploads as a fallback.** If a login flow ever changes, upload the credentials file from a fresh CLI login instead.
+- **Per-account controls.** Switch each card on or off, run a one-off **Test** fetch, or remove a login.
+- **JSON too.** `/api/usage` returns every card's figures, `/api/usage/<id>` one card, for scripts or other dashboards.
+
+**Careful with your logins**
+- **Dedicated logins.** The board keeps its own logins and refreshes them safely (one refresh at a time per account), so it never fights another tool over a rotating token.
+- **Encrypted at rest.** Logins are stored encrypted, with the key kept outside the app folder; Settings never shows a saved token, only its last 4 characters.
+- **Hardened container.** Read-only filesystem, no capabilities, unprivileged user, no exposed port. CSRF protection on every form.
+
+**Simple to run**
+- **Published image** for amd64 and arm64 (`ghcr.io/deuts/usage-board`): two files and a key are the whole install. Update with `docker compose pull && docker compose up -d`; pin a version if you prefer.
+- **Version shown** next to the title and in `/health`.
 
 > [!WARNING]
 > **Unofficial, and no login of its own.**
