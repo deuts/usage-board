@@ -1,16 +1,17 @@
 # Usage board: AI plan usage bars. See README.md.
 #
-#   start/update:  docker compose up -d --build
-#   logs:          docker compose logs -f
-#   stop:          docker compose down
+#   start/update (published image):  docker compose pull && docker compose up -d
+#   or build from this checkout:     docker compose up -d --build
+#   logs:                            docker compose logs -f
+#   stop:                            docker compose down
 #
-# No host port: Caddy reaches it as usage-board:8000 on the host's shared network.
+# No host port: the reverse proxy reaches it as usage-board:8000 on a shared Docker network.
 # Every host-specific value is in .env (gitignored, per host); no secret is in this repo.
 
 services:
   usage-board:
+    image: ghcr.io/deuts/usage-board:${USAGE_BOARD_TAG:-latest}
     build: .
-    image: usage-board
     container_name: usage-board
     restart: unless-stopped
     env_file: .env

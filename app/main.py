@@ -7,7 +7,7 @@ import hmac, json, os, secrets, threading, time
 
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 
-from . import pace, store
+from . import __version__, pace, store
 from .collectors import KINDS, claude, codex, glm, grok
 from .collectors.common import CollectorError
 
@@ -128,7 +128,7 @@ def api_usage_all():
 
 @app.get("/health")
 def health():
-    return {"ok": True}
+    return {"ok": True, "version": __version__}
 
 
 @app.get("/favicon.ico")
@@ -145,6 +145,7 @@ def _csrf():
 
 
 app.jinja_env.globals["csrf"] = _csrf
+app.jinja_env.globals["version"] = __version__
 
 
 @app.before_request

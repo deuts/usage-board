@@ -53,16 +53,19 @@ For the same reason, **never run two copies of the board with the same `data/`**
 
 ## First run
 
-Needs Docker with Compose, and a reverse proxy container (Caddy below) on an external Docker network.
+Needs Docker with Compose, and a reverse proxy container (Caddy below) on an external Docker network. The image is published as `ghcr.io/deuts/usage-board` (amd64 and arm64), so nothing has to be built.
 
 ```bash
-git clone <this repo> usage-board && cd usage-board
-cp .env.example .env && chmod 600 .env            # set DOCKER_NETWORK, SECRETS_DIR, APP_USER, TZ
+git clone https://github.com/deuts/usage-board && cd usage-board
+cp .env.example .env && chmod 600 .env            # set DOCKER_NETWORK, SECRETS_DIR, APP_USER, TZ, USAGE_BOARD_TAG
 python3 tools/init_secrets.py --key               # creates SECRETS_DIR/master.key (never overwrites it)
 mkdir -p data && chmod 700 data                   # owned by the APP_USER uid
-git config core.hooksPath tools/hooks             # secret check before every commit
-docker compose up -d --build
+docker compose pull && docker compose up -d       # runs the published image
 ```
+
+The clone is only for `compose.yml`, `.env.example` and the key tool. Without Python on the host, create the key with the image instead: `docker run --rm ghcr.io/deuts/usage-board python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())" > "$SECRETS_DIR/master.key" && chmod 600 "$SECRETS_DIR/master.key"`.
+
+To run your own changes instead, build from the checkout: `docker compose up -d --build` (and `git config core.hooksPath tools/hooks` for the secret check before every commit).
 
 Then add a site to the reverse proxy. With Caddy:
 
@@ -91,11 +94,15 @@ A Claude login's refresh token dies 28 days after login, however often it is ref
 ## Updating
 
 ```bash
-git pull
-docker compose up -d --build
+git pull                                   # picks up compose.yml changes, if any
+docker compose pull && docker compose up -d
 ```
 
-A rebuild leaves `data/` and the secrets alone. To roll back: `git checkout <previous commit> && docker compose up -d --build`.
+With `USAGE_BOARD_TAG=latest` this moves to the newest release; pin a version (for example `0.1.0`) to update only when you change it. Updating leaves `data/` and the secrets alone. To roll back, set the previous version in `USAGE_BOARD_TAG` and run the same two commands. The running version shows next to the title and in `/health`. Releases and what changed: [CHANGELOG.md](CHANGELOG.md).
+
+### Publishing a release (maintainer)
+
+Set the new version in `app/__init__.py`, add it to `CHANGELOG.md`, commit, then tag and push: `git tag v0.2.0 && git push origin main v0.2.0`. The `release` workflow checks that the tag matches the version, runs the secret scan and tests, builds for amd64 and arm64, pushes the image tags `0.2.0`, `0.2` and `latest`, and creates the GitHub release.
 
 ## Backup and restore
 
@@ -107,7 +114,7 @@ The token chains move with `data/`, and only one host may hold them at a time:
 
 1. On the old host: `docker compose down`. Do not start it again.
 2. Copy `data/` and `SECRETS_DIR` to the new host over a private link, keeping mode 600 and 700.
-3. On the new host: clone the repo, write `.env`, then run `docker compose up -d --build`. Add the proxy site, open the page, and check every card.
+3. On the new host: clone the repo, write `.env`, then run `docker compose pull && docker compose up -d`. Add the proxy site, open the page, and check every card.
 4. On the old host: delete `data/` and `SECRETS_DIR`, and remove the proxy site.
 
 If step 3 fails, make fresh logins on the new host. Do not restart the old one.

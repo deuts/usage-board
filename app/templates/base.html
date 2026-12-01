@@ -10,7 +10,7 @@
 </head>
 <body>
 <header>
-  <a class="brand" href="{{ url_for('index') }}">Usage</a>
+  <a class="brand" href="{{ url_for('index') }}">Usage <span class="version">v{{ version }}</span></a>
   <nav>{% block nav %}<a href="{{ url_for('settings') }}">Settings</a>{% endblock %}</nav>
 </header>
 <main>
