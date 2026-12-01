@@ -1,0 +1,6 @@
+<form method="post" action="{{ url_for('settings_save', acc_id=r.id) }}" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf() }}">
+  <label>{{ kind_hint }} file <input type="file" name="file" accept=".json,application/json"></label>
+  <label>or paste it <textarea name="text" rows="3" spellcheck="false" autocomplete="off"></textarea></label>
+  <button>Save</button>
+</form>

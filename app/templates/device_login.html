@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ acc.label }}: log in{% endblock %}
+{% block body %}
+<section class="card narrow" id="device" data-acc="{{ acc.id }}" data-lid="{{ lid }}" data-csrf="{{ csrf() }}"
+         data-interval="{{ interval }}" data-expires="{{ expires_at }}" data-tz="{{ tz }}">
+  <h2>{{ acc.label }}: log in</h2>
+  <ol>
+    <li><a href="{{ url }}" target="_blank" rel="noopener noreferrer">Open the sign-in page</a> on any device and sign in
+      to the <strong>{{ acc.label }}</strong> account you want on the board.</li>
+    <li>When it asks for a code, enter: <span class="code">{{ code }}</span></li>
+    <li>Approve. This page notices by itself and takes you back to Settings.</li>
+  </ol>
+  <p class="muted" id="status">Waiting for approval…</p>
+  <p class="muted">This makes a new login just for this board. It does not sign out any other session.</p>
+  <p><a href="{{ url_for('settings') }}#{{ acc.id }}">Cancel</a></p>
+</section>
+<script src="{{ url_for('static', filename='device.js') }}"></script>
+{% endblock %}

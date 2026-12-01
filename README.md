@@ -1,0 +1,135 @@
+# Usage board
+
+A small self-hosted page that shows your AI plan usage as bars, one card per account:
+
+| Account | Bars |
+|---|---|
+| Claude Enterprise | month |
+| Claude Pro / Max | 5-hour, weekly |
+| ChatGPT (Plus/Pro, via Codex) | 5-hour, weekly |
+| SuperGrok | weekly |
+| GLM (Z.ai coding plan) | 5-hour, weekly |
+
+Each bar has a thin line for how far through the window the clock is. The bar is **green** while usage is at or behind that line and **red** once it runs ahead. A bar with no reset time has no line and stays green below 90%. Each card shows the reset time and when the figures were fetched.
+
+**Two views.** `/` is the compact view: one narrow column, one line per bar ("5-hour 33% · 41% of time … resets in 2h 5m"), thin bars, "5m ago" per card and a Refresh link. `/?view=detailed` is the wide card view, with reset dates, fetch times and a Fetch now link per card.
+
+**No background work.** Figures are fetched only when the page is opened or reloaded, then kept for 4 minutes (`CACHE_SECONDS`). **Fetch now** on a card skips the cache, but still makes at most one call a minute per account. There is no cron job, timer or polling.
+
+> [!WARNING]
+> **Unofficial, and no login of its own.**
+> - Every endpoint below is **undocumented**. The app signs in with the official CLIs' own OAuth clients (Claude Code, Codex, Grok CLI) and reads the usage pages those tools use. It is not affiliated with or endorsed by Anthropic, OpenAI, xAI or Zhipu, it may break whenever they change something, and using it is at your own risk under their terms.
+> - The board has **no password**. It must sit behind a reverse proxy that admits only your private network or VPN (see [Security model](#security-model)). Never expose it to the internet: anyone who reaches Settings can replace or remove your logins.
+
+## Accounts and their sources
+
+When an endpoint breaks, only its card fails, and it shows the last good figures greyed out with the error.
+
+| Account | Endpoint | Login |
+|---|---|---|
+| Claude Enterprise, Claude Pro | `GET https://api.anthropic.com/api/oauth/usage` | Claude Code's OAuth client: sign in from Settings, or upload a `.credentials.json` |
+| ChatGPT | `GET https://chatgpt.com/backend-api/wham/usage`, the endpoint the Codex CLI uses | Codex CLI's link login from Settings, or upload its `auth.json` |
+| SuperGrok | `GET https://cli-chat-proxy.grok.com/v1/billing?format=credits` | Grok CLI's link login from Settings, or upload its `auth.json` |
+| GLM (Z.ai) | `GET https://open.bigmodel.cn/api/monitor/usage/quota/limit` (fallback `api.z.ai`) | API key |
+
+The account list is in `app/main.py` (`ACCOUNTS`); edit it to add, drop or rename cards.
+
+## Security model
+
+- **Network:** no host port. The reverse proxy reaches the board as `usage-board:8000` on a shared Docker network, and must refuse anything outside private addresses and your VPN. There is no login or password anywhere, board or Settings: the network is the gate.
+- **Settings:** never shows a saved token (only its last 4 characters), so reaching the page cannot leak a login; the worst anyone on the network can do is remove or replace one, which costs a re-login. Every form carries a CSRF token tied to a `SameSite=Strict` cookie, so another website cannot post to it.
+- **Stored logins:** one file per account in `data/accounts/<id>.enc`, mode 600, encrypted with Fernet. The key is `master.key` in `SECRETS_DIR`, which sits **outside** the app folder and is mounted read-only. A copy of `data/` alone holds no usable token. The cookie-signing key is derived from the same master key.
+- **The container:** runs as an unprivileged user, with a read-only filesystem, no capabilities and `no-new-privileges`. It contains no Claude, Codex or Grok CLI.
+- **The repo holds no secrets.** `.gitignore` covers `.env`, `data/`, keys and credential files. `tools/hooks/pre-commit` and the GitHub check run `tools/check_secrets.py`.
+
+### Dedicated logins: the rule that matters
+
+Claude, Codex and Grok refresh tokens **rotate on every use**. If two programs refresh the same login, one of them ends up holding a dead token. So every OAuth login saved here must be made **for this board only**. Never upload:
+
+- a login that a Claude Code, Codex or Grok session on any machine uses (for example your own `~/.claude`, `~/.codex` or `~/.grok`);
+- a login that another usage tool, script or agent uses.
+
+For the same reason, **never run two copies of the board with the same `data/`** (see "Moving to another host").
+
+## First run
+
+Needs Docker with Compose, and a reverse proxy container (Caddy below) on an external Docker network.
+
+```bash
+git clone <this repo> usage-board && cd usage-board
+cp .env.example .env && chmod 600 .env            # set DOCKER_NETWORK, SECRETS_DIR, APP_USER, TZ
+python3 tools/init_secrets.py --key               # creates SECRETS_DIR/master.key (never overwrites it)
+mkdir -p data && chmod 700 data                   # owned by the APP_USER uid
+git config core.hooksPath tools/hooks             # secret check before every commit
+docker compose up -d --build
+```
+
+Then add a site to the reverse proxy. With Caddy:
+
+```
+usage.example.internal {
+	tls internal                 # or your own certificate setup
+	@outside not remote_ip private_ranges 100.64.0.0/10   # LAN + Tailscale only
+	respond @outside 403
+	reverse_proxy usage-board:8000
+}
+```
+
+## Adding each account (Settings)
+
+Each card in Settings has an **On/Off** switch, a **Test** button that makes one live fetch, and **Remove login**.
+
+- **Claude Enterprise, Claude Pro:** click **Log in**, open the sign-in link, sign in to the **right account**, then paste the code Claude shows back into the board. If that flow ever breaks, use the upload instead: run `CLAUDE_CONFIG_DIR=$(mktemp -d) claude`, then `/login`, then `/exit`. Upload that folder's `.credentials.json`, then delete the folder.
+- **ChatGPT, SuperGrok:** click **Log in**. The board shows a sign-in link and a short code: open the link on any device, sign in, enter the code and approve. The page checks every few seconds until you approve, and only while it is open (the one repeating request in the app). These are the same link logins as `codex login --device-auth` and `grok login --device-code`.
+  If that ever breaks, upload a file instead. For ChatGPT, run `CODEX_HOME=$(mktemp -d) codex login --device-auth` and upload `$CODEX_HOME/auth.json`. For SuperGrok, run `HOME=$(mktemp -d) grok login` and upload `<that folder>/.grok/auth.json`. Delete the folder afterwards either way.
+- **GLM:** paste an API key from the Z.ai console. You can also enter the plan's end date, so the card warns 7 days ahead.
+
+## The 28-day Claude re-login
+
+A Claude login's refresh token dies 28 days after login, however often it is refreshed. From 7 days before, the card shows an amber "Login expires …" line, which turns red 2 days out and links to Settings. Click **Log in again** on that account: it takes about a minute. Grok and ChatGPT publish no expiry, so a dead login shows as a red "login" error on the card.
+
+## Updating
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+A rebuild leaves `data/` and the secrets alone. To roll back: `git checkout <previous commit> && docker compose up -d --build`.
+
+## Backup and restore
+
+Back up `data/` (the encrypted logins and the cache) and `SECRETS_DIR` **separately**. Keep `master.key` out of the same backup as `data/`, or the encryption gains nothing. Losing either one only costs a fresh round of logins.
+
+## Moving to another host
+
+The token chains move with `data/`, and only one host may hold them at a time:
+
+1. On the old host: `docker compose down`. Do not start it again.
+2. Copy `data/` and `SECRETS_DIR` to the new host over a private link, keeping mode 600 and 700.
+3. On the new host: clone the repo, write `.env`, then run `docker compose up -d --build`. Add the proxy site, open the page, and check every card.
+4. On the old host: delete `data/` and `SECRETS_DIR`, and remove the proxy site.
+
+If step 3 fails, make fresh logins on the new host. Do not restart the old one.
+
+## Troubleshooting
+
+| Card says | Meaning | Fix |
+|---|---|---|
+| No login saved | No credentials for this account | Add one in Settings |
+| `HTTP 400 invalid_grant` / `401` during a token refresh | The login is dead (expired, or another program refreshed it) | Log in again or upload a new file. Check that the login isn't shared. |
+| `HTTP 401/403` from the usage endpoint | The token was refused | Test in Settings. If it keeps failing, make a new login. |
+| `… shape changed?` | The endpoint answered with a layout the board doesn't know | See below |
+| `network error` | DNS or connection failure | Reload later |
+| `cannot decrypt` | `master.key` differs from the one the logins were saved with | Restore the right key, or remove the logins and log in again |
+
+## When an endpoint changes
+
+- The collectors are `app/collectors/<vendor>.py`, one file each, and each starts with where its constants came from.
+- The Claude OAuth constants (client id, token URL, authorise URL, redirect) were read from the Claude Code binary: `grep -a -o -E '(CLAUDE_AI_AUTHORIZE_URL|MANUAL_REDIRECT_URL|TOKEN_URL|CLIENT_ID):"[^"]+"' $(readlink -f ~/.local/bin/claude)`.
+- The Codex constants were read from the Codex binary: `grep -a -o -E 'app_[A-Za-z0-9]{24}|https://auth.openai.com/oauth/token|/wham/usage' <codex binary>`.
+- Tests: `python3 -m unittest discover -s tests` (stdlib only, no network).
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

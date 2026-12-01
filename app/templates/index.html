@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block nav %}
+  {% if view == 'compact' %}<a href="{{ url_for('index', view='detailed') }}">Detailed view</a>
+  {% else %}<a href="{{ url_for('index') }}">Compact view</a>{% endif %}
+  <a href="{{ url_for('settings') }}">Settings</a>
+{% endblock %}
+{% block body %}
+{% if view == 'compact' %}
+<div class="panel" data-tz="{{ tz }}" data-view="compact">
+  <div class="panel-head"><span>Usage</span><a href="#" id="refresh-all">Refresh</a></div>
+  <div class="panel-list">
+  {% for c in cards if c.enabled %}
+    <section class="pcard" id="card-{{ c.id }}" data-id="{{ c.id }}">
+      <div class="phead"><span class="plabel">{{ c.label }}</span><span class="pago"></span></div>
+      <div class="body"><span class="dim">Loading…</span></div>
+    </section>
+  {% else %}
+    <p class="dim">No accounts switched on. Add logins in <a href="{{ url_for('settings') }}">Settings</a>.</p>
+  {% endfor %}
+  </div>
+</div>
+{% else %}
+<div class="cards" data-tz="{{ tz }}" data-view="detailed">
+{% for c in cards if c.enabled %}
+  <section class="card" id="card-{{ c.id }}" data-id="{{ c.id }}">
+    <h2>{{ c.label }} <span class="plan"></span></h2>
+    <div class="body"><p class="muted">Loading…</p></div>
+    <footer><span class="fetched"></span> <a href="#" class="fetch-now" data-id="{{ c.id }}">Fetch now</a></footer>
+  </section>
+{% else %}
+  <p class="muted">No accounts switched on. Add logins in <a href="{{ url_for('settings') }}">Settings</a>.</p>
+{% endfor %}
+</div>
+{% endif %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

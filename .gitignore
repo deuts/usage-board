@@ -1,0 +1,9 @@
+.env
+data/
+*.key
+*.hash
+*.enc
+auth.json
+.credentials.json
+__pycache__/
+*.pyc

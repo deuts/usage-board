@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block nav %}<a href="{{ url_for('index') }}">Usage</a>{% endblock %}
+{% block body %}
+<p class="muted">Every login here belongs to this board only: never reuse one that a Claude Code, Codex or Grok session, or any other tool, uses.</p>
+<div class="cards settings" data-tz="{{ tz }}">
+{% for r in rows %}
+<section class="card" id="{{ r.id }}">
+  <h2>{{ r.label }}
+    <form method="post" action="{{ url_for('settings_toggle', acc_id=r.id) }}" class="inline right">
+      <input type="hidden" name="csrf" value="{{ csrf() }}">
+      <button class="toggle {{ 'on' if r.enabled else 'off' }}">{{ 'On' if r.enabled else 'Off' }}</button>
+    </form>
+  </h2>
+  <p class="muted">
+    {% if r.has_creds %}Saved: {{ r.hint }}
+      {% if r.login_at %} · logged in <span class="ts" data-t="{{ r.login_at }}"></span>{% endif %}
+      {% if r.refreshed_at %} · last token refresh <span class="ts" data-t="{{ r.refreshed_at }}"></span>{% endif %}
+      {% if r.expires %} · login expires <span class="ts" data-t="{{ r.expires|int }}"></span>{% endif %}
+    {% else %}No login saved.{% endif %}
+  </p>
+
+  {% if r.kind == 'claude' %}
+    <p><a class="button" href="{{ url_for('claude_login', acc_id=r.id) }}">{{ 'Log in again' if r.has_creds else 'Log in' }}</a></p>
+    <details><summary>Or upload a .credentials.json</summary>
+      <p class="muted">From a fresh login nothing else uses: <code>CLAUDE_CONFIG_DIR=$(mktemp -d) claude</code>, <code>/login</code>, <code>/exit</code>; upload that folder's <code>.credentials.json</code>, then delete the folder.</p>
+      {% set kind_hint = '.credentials.json' %}{% include "_upload.html" %}
+    </details>
+  {% elif r.kind == 'codex' %}
+    <p><a class="button" href="{{ url_for('device_login', acc_id=r.id) }}">{{ 'Log in again' if r.has_creds else 'Log in' }}</a></p>
+    <details><summary>Or upload an auth.json</summary>
+      <p class="muted">From a fresh login nothing else uses: <code>CODEX_HOME=$(mktemp -d) codex login --device-auth</code>, upload <code>$CODEX_HOME/auth.json</code>, then delete the folder. Never an agent's own Codex login.</p>
+      {% set kind_hint = 'auth.json' %}{% include "_upload.html" %}
+    </details>
+  {% elif r.kind == 'grok' %}
+    <p><a class="button" href="{{ url_for('device_login', acc_id=r.id) }}">{{ 'Log in again' if r.has_creds else 'Log in' }}</a></p>
+    <details><summary>Or upload an auth.json</summary>
+      <p class="muted">From a fresh login nothing else uses: <code>HOME=$(mktemp -d) grok login</code>, upload that folder's <code>.grok/auth.json</code>, then delete it. Never your own <code>~/.grok</code>.</p>
+      {% set kind_hint = 'auth.json' %}{% include "_upload.html" %}
+    </details>
+  {% else %}
+    <form method="post" action="{{ url_for('settings_save', acc_id=r.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf() }}">
+      <label>API key <input type="password" name="key" autocomplete="off" required></label>
+      <button>Save</button>
+    </form>
+    <form method="post" action="{{ url_for('settings_plan_ends', acc_id=r.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf() }}">
+      <label>Plan ends (optional, warns 7 days ahead) <input type="date" name="plan_ends" value="{{ r.plan_ends or '' }}"></label>
+      <button>Save date</button>
+    </form>
+  {% endif %}
+
+  {% if r.has_creds %}
+  <div class="row">
+    <form method="post" action="{{ url_for('settings_test', acc_id=r.id) }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf() }}"><button>Test</button></form>
+    <form method="post" action="{{ url_for('settings_remove', acc_id=r.id) }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf() }}"><button class="danger">Remove login</button></form>
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+</div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}
