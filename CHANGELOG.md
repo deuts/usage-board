@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 (2026-12-02)
+
+- SuperGrok: right after the weekly reset the billing endpoint omits `creditUsagePercent` until there is some use; read that as 0% instead of showing an error.
+
 ## 0.1.0 (2026-12-01)
 
 First release.

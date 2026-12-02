@@ -69,9 +69,11 @@ def fetch(c, persist):
     d = http_json(BILLING, headers={"Authorization": "Bearer " + c["key"], "X-XAI-Token-Auth": "xai-grok-cli"},
                   what="Grok billing")
     cfg = (d or {}).get("config") or {}
-    if cfg.get("creditUsagePercent") is None:
-        raise CollectorError("Grok billing returned no creditUsagePercent (shape changed?)")
     per = cfg.get("currentPeriod") or {}
+    if cfg.get("creditUsagePercent") is None:
+        if not per:
+            raise CollectorError("Grok billing returned no creditUsagePercent (shape changed?)")
+        cfg["creditUsagePercent"] = 0  # omitted until the new period has some use (seen right after a weekly reset)
     kind = (per.get("type") or "").replace("USAGE_PERIOD_TYPE_", "").title() or "Period"
     parts = ", ".join(f"{p.get('product')} {round(p.get('usagePercent') or 0)}%" for p in cfg.get("productUsage") or [])
     return {"bars": [{"name": kind, "pct": float(cfg["creditUsagePercent"]), "resets_at": epoch(per.get("end")),
