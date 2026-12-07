@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 (2026-12-07)
+
+- New card: OpenCode Go (5-hour, weekly, month), from its documented usage endpoint with an API key. The month's pace marker follows the billing date. Off until a key is saved in Settings.
+
 ## 0.1.1 (2026-12-02)
 
 - SuperGrok: right after the weekly reset the billing endpoint omits `creditUsagePercent` until there is some use; read that as 0% instead of showing an error.

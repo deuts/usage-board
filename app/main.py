@@ -8,7 +8,7 @@ import hmac, json, os, secrets, threading, time
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 
 from . import __version__, pace, store
-from .collectors import KINDS, claude, codex, glm, grok
+from .collectors import KINDS, claude, codex, glm, grok, opencode
 from .collectors.common import CollectorError
 
 ACCOUNTS = [  # order = card order
@@ -17,7 +17,9 @@ ACCOUNTS = [  # order = card order
     {"id": "chatgpt", "label": "ChatGPT", "kind": "codex"},
     {"id": "grok", "label": "SuperGrok", "kind": "grok"},
     {"id": "glm", "label": "GLM", "kind": "glm"},
+    {"id": "opencode", "label": "OpenCode Go", "kind": "opencode"},
 ]
+KEY_KINDS = {"glm": glm, "opencode": opencode}  # a pasted API key instead of a login
 BY_ID = {a["id"]: a for a in ACCOUNTS}
 CACHE_SECONDS = int(os.environ.get("CACHE_SECONDS", "240"))
 FRESH_MIN_SECONDS = 60          # "Fetch now" still waits this long between calls per account
@@ -210,8 +212,8 @@ def _save_creds(acc_id, creds):
 def settings_save(acc_id):
     acc = BY_ID.get(acc_id) or abort(404)
     try:
-        if acc["kind"] == "glm":
-            creds = glm.parse_key(request.form.get("key"))
+        if acc["kind"] in KEY_KINDS:
+            creds = KEY_KINDS[acc["kind"]].parse_key(request.form.get("key"))
         else:
             obj = _upload_json("file", "text")
             creds = {"claude": claude, "codex": codex, "grok": grok}[acc["kind"]].parse_upload(obj)

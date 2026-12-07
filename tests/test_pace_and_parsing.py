@@ -4,7 +4,7 @@ import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app import pace  # noqa: E402
-from app.collectors import claude, codex, glm, grok  # noqa: E402
+from app.collectors import claude, codex, glm, grok, opencode  # noqa: E402
 
 NOW = 1_800_000_000
 
@@ -61,6 +61,23 @@ class Parsers(unittest.TestCase):
         self.assertEqual(glm.parse_key("  abcdefghijklmnopqrst  ")["key"], "abcdefghijklmnopqrst")
         with self.assertRaises(ValueError):
             glm.parse_key("short")
+
+    def test_opencode(self):
+        self.assertEqual(opencode.parse_key("  abcdefghijklmnopqrst  ")["key"], "abcdefghijklmnopqrst")
+        with self.assertRaises(ValueError):
+            opencode.parse_key("short")
+        bars = opencode.parse_usage({"usage": {
+            "rolling": {"status": "ok", "percent": 30, "resetsAt": "2026-11-21T15:00:00.000Z"},
+            "weekly": {"status": "rate-limited", "percent": 100, "resetsAt": "2026-11-23T00:00:00.000Z"},
+            "monthly": {"status": "ok", "percent": 50, "resetsAt": "2026-12-15T00:00:00.000Z"}}})
+        self.assertEqual([(b["name"], b["pct"]) for b in bars], [("5-hour", 30.0), ("Weekly", 100.0), ("Month", 50.0)])
+        self.assertEqual(pace.window_seconds(bars[2]), 30 * 86400)  # 15 Nov to 15 Dec
+        with self.assertRaises(opencode.CollectorError):
+            opencode.parse_usage({})
+
+    def test_opencode_month_end(self):
+        march31 = 1_806_451_200  # 2027-03-31 00:00 UTC
+        self.assertEqual(march31 - opencode.month_before(march31), 31 * 86400)  # clamped to 28 Feb
 
 
 if __name__ == "__main__":

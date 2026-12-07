@@ -9,6 +9,7 @@ A small self-hosted page that shows your AI plan usage as bars, one card per acc
 | ChatGPT (Plus/Pro, via Codex) | 5-hour, weekly |
 | SuperGrok | weekly |
 | GLM (Z.ai coding plan) | 5-hour, weekly |
+| OpenCode Go | 5-hour, weekly, month |
 
 ## Features
 
@@ -16,7 +17,7 @@ A small self-hosted page that shows your AI plan usage as bars, one card per acc
 - **Pace marker on every bar.** A thin line shows how far through the window the clock is. The bar is **green** while usage is at or behind that line and **red** once it runs ahead, so you can tell at a glance whether you'll run out before the reset. A bar with no reset time has no line and stays green below 90%.
 - **Reset times and freshness.** Each card shows when each window resets ("resets in 2d 3h") and how old the figures are ("5m ago").
 - **Two views.** `/` is the compact view: one narrow column, one line per bar, thin bars and a Refresh link, handy on a phone or in a side panel. `/?view=detailed` is the wide card view, with full reset dates, fetch times and a Fetch now link per card.
-- **Warnings before things break.** A Claude login expires 28 days after sign-in: the card turns amber 7 days ahead and red 2 days ahead, with a link to log in again. GLM can warn 7 days before your plan's end date.
+- **Warnings before things break.** A Claude login expires 28 days after sign-in: the card turns amber 7 days ahead and red 2 days ahead, with a link to log in again. GLM and OpenCode Go can warn 7 days before a plan end date you enter.
 - **Light and dark** follow your system setting.
 
 **Light on the providers**
@@ -24,7 +25,7 @@ A small self-hosted page that shows your AI plan usage as bars, one card per acc
 - **Failures stay contained.** If one provider's endpoint fails or changes, only its card shows an error, with the last good figures greyed out underneath.
 
 **Easy to set up accounts**
-- **Log in from the browser.** Claude: open a link, sign in, paste the code back. ChatGPT and SuperGrok: open a link, enter a short code, approve; the page notices by itself. GLM: paste an API key. No CLI needs to be installed anywhere.
+- **Log in from the browser.** Claude: open a link, sign in, paste the code back. ChatGPT and SuperGrok: open a link, enter a short code, approve; the page notices by itself. GLM and OpenCode Go: paste an API key. No CLI needs to be installed anywhere.
 - **Uploads as a fallback.** If a login flow ever changes, upload the credentials file from a fresh CLI login instead.
 - **Per-account controls.** Switch each card on or off, run a one-off **Test** fetch, or remove a login.
 - **JSON too.** `/api/usage` returns every card's figures, `/api/usage/<id>` one card, for scripts or other dashboards.
@@ -40,7 +41,7 @@ A small self-hosted page that shows your AI plan usage as bars, one card per acc
 
 > [!WARNING]
 > **Unofficial, and no login of its own.**
-> - Every endpoint below is **undocumented**. The app signs in with the official CLIs' own OAuth clients (Claude Code, Codex, Grok CLI) and reads the usage pages those tools use. It is not affiliated with or endorsed by Anthropic, OpenAI, xAI or Zhipu, it may break whenever they change something, and using it is at your own risk under their terms.
+> - Every endpoint below except OpenCode Go's is **undocumented**. The app signs in with the official CLIs' own OAuth clients (Claude Code, Codex, Grok CLI) and reads the usage pages those tools use. It is not affiliated with or endorsed by Anthropic, OpenAI, xAI, Zhipu or OpenCode, it may break whenever they change something, and using it is at your own risk under their terms.
 > - The board has **no password**. It must sit behind a reverse proxy that admits only your private network or VPN (see [Security model](#security-model)). Never expose it to the internet: anyone who reaches Settings can replace or remove your logins.
 
 ## Accounts and their sources
@@ -53,6 +54,7 @@ When an endpoint breaks, only its card fails, and it shows the last good figures
 | ChatGPT | `GET https://chatgpt.com/backend-api/wham/usage`, the endpoint the Codex CLI uses | Codex CLI's link login from Settings, or upload its `auth.json` |
 | SuperGrok | `GET https://cli-chat-proxy.grok.com/v1/billing?format=credits` | Grok CLI's link login from Settings, or upload its `auth.json` |
 | GLM (Z.ai) | `GET https://open.bigmodel.cn/api/monitor/usage/quota/limit` (fallback `api.z.ai`) | API key |
+| OpenCode Go | `GET https://opencode.ai/inference/go/v1/usage` ([documented](https://opencode.ai/docs/go/)) | API key |
 
 The account list is in `app/main.py` (`ACCOUNTS`); edit it to add, drop or rename cards.
 
@@ -113,6 +115,7 @@ Each card in Settings has an **On/Off** switch, a **Test** button that makes one
 - **ChatGPT, SuperGrok:** click **Log in**. The board shows a sign-in link and a short code: open the link on any device, sign in, enter the code and approve. The page checks every few seconds until you approve, and only while it is open (the one repeating request in the app). These are the same link logins as `codex login --device-auth` and `grok login --device-code`.
   If that ever breaks, upload a file instead. For ChatGPT, run `CODEX_HOME=$(mktemp -d) codex login --device-auth` and upload `$CODEX_HOME/auth.json`. For SuperGrok, run `HOME=$(mktemp -d) grok login` and upload `<that folder>/.grok/auth.json`. Delete the folder afterwards either way.
 - **GLM:** paste an API key from the Z.ai console. You can also enter the plan's end date, so the card warns 7 days ahead.
+- **OpenCode Go:** paste an API key from the OpenCode console, from the workspace that holds the Go subscription. The figures cover the whole subscription; pay-as-you-go (Zen) credits are not included.
 
 ## The 28-day Claude re-login
 
