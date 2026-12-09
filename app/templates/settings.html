@@ -2,7 +2,7 @@
 {% block title %}Settings{% endblock %}
 {% block nav %}<a href="{{ url_for('index') }}">Usage</a>{% endblock %}
 {% block body %}
-<p class="muted">Every login here belongs to this board only: never reuse one that a Claude Code, Codex or Grok session, or any other tool, uses.</p>
+<p class="muted">Every login here belongs to this board only: never reuse one that a Claude Code, Codex, Grok or Hermes session, or any other tool, uses.</p>
 <div class="cards settings" data-tz="{{ tz }}">
 {% for r in rows %}
 <section class="card" id="{{ r.id }}">
@@ -38,6 +38,9 @@
       <p class="muted">From a fresh login nothing else uses: <code>HOME=$(mktemp -d) grok login</code>, upload that folder's <code>.grok/auth.json</code>, then delete it. Never your own <code>~/.grok</code>.</p>
       {% set kind_hint = 'auth.json' %}{% include "_upload.html" %}
     </details>
+  {% elif r.kind == 'nous' %}
+    <p><a class="button" href="{{ url_for('device_login', acc_id=r.id) }}">{{ 'Log in again' if r.has_creds else 'Log in' }}</a></p>
+    <p class="muted">Hermes Agent's link login. Approve within 10 minutes. Never reuse a login Hermes itself uses; an API key cannot read plan usage.</p>
   {% else %}
     <form method="post" action="{{ url_for('settings_save', acc_id=r.id) }}">
       <input type="hidden" name="csrf" value="{{ csrf() }}">

@@ -10,6 +10,7 @@ A small self-hosted page that shows your AI plan usage as bars, one card per acc
 | SuperGrok | weekly |
 | GLM (Z.ai coding plan) | 5-hour, weekly |
 | OpenCode Go | 5-hour, weekly, month |
+| Nous Portal | 1-day, weekly, month (and large models, if the plan has it), top-up credits |
 
 ## Features
 
@@ -25,7 +26,7 @@ A small self-hosted page that shows your AI plan usage as bars, one card per acc
 - **Failures stay contained.** If one provider's endpoint fails or changes, only its card shows an error, with the last good figures greyed out underneath.
 
 **Easy to set up accounts**
-- **Log in from the browser.** Claude: open a link, sign in, paste the code back. ChatGPT and SuperGrok: open a link, enter a short code, approve; the page notices by itself. GLM and OpenCode Go: paste an API key. No CLI needs to be installed anywhere.
+- **Log in from the browser.** Claude: open a link, sign in, paste the code back. ChatGPT and SuperGrok: open a link, enter a short code, approve; the page notices by itself. Nous Portal: the same kind of link login as Hermes Agent's. GLM and OpenCode Go: paste an API key. No CLI needs to be installed anywhere.
 - **Uploads as a fallback.** If a login flow ever changes, upload the credentials file from a fresh CLI login instead.
 - **Per-account controls.** Switch each card on or off, run a one-off **Test** fetch, or remove a login.
 - **JSON too.** `/api/usage` returns every card's figures, `/api/usage/<id>` one card, for scripts or other dashboards.
@@ -41,7 +42,7 @@ A small self-hosted page that shows your AI plan usage as bars, one card per acc
 
 > [!WARNING]
 > **Unofficial, and no login of its own.**
-> - Every endpoint below except OpenCode Go's is **undocumented**. The app signs in with the official CLIs' own OAuth clients (Claude Code, Codex, Grok CLI) and reads the usage pages those tools use. It is not affiliated with or endorsed by Anthropic, OpenAI, xAI, Zhipu or OpenCode, it may break whenever they change something, and using it is at your own risk under their terms.
+> - Every endpoint below except OpenCode Go's is **undocumented**. The app signs in with the official CLIs' own OAuth clients (Claude Code, Codex, Grok CLI, Hermes Agent) and reads the usage pages those tools use. It is not affiliated with or endorsed by Anthropic, OpenAI, xAI, Zhipu, OpenCode or Nous Research, it may break whenever they change something, and using it is at your own risk under their terms.
 > - The board has **no password**. It must sit behind a reverse proxy that admits only your private network or VPN (see [Security model](#security-model)). Never expose it to the internet: anyone who reaches Settings can replace or remove your logins.
 
 ## Accounts and their sources
@@ -55,6 +56,7 @@ When an endpoint breaks, only its card fails, and it shows the last good figures
 | SuperGrok | `GET https://cli-chat-proxy.grok.com/v1/billing?format=credits` | Grok CLI's link login from Settings, or upload its `auth.json` |
 | GLM (Z.ai) | `GET https://open.bigmodel.cn/api/monitor/usage/quota/limit` (fallback `api.z.ai`) | API key |
 | OpenCode Go | `GET https://opencode.ai/inference/go/v1/usage` ([documented](https://opencode.ai/docs/go/)) | API key |
+| Nous Portal | `GET https://portal.nousresearch.com/api/oauth/account`, the endpoint Hermes Agent's `/usage` reads | Hermes Agent's link login from Settings (an API key cannot read plan usage) |
 
 The account list is in `app/main.py` (`ACCOUNTS`); edit it to add, drop or rename cards.
 
@@ -68,7 +70,7 @@ The account list is in `app/main.py` (`ACCOUNTS`); edit it to add, drop or renam
 
 ### Dedicated logins: the rule that matters
 
-Claude, Codex and Grok refresh tokens **rotate on every use**. If two programs refresh the same login, one of them ends up holding a dead token. So every OAuth login saved here must be made **for this board only**. Never upload:
+Claude, Codex, Grok and Nous refresh tokens **rotate on every use**. If two programs refresh the same login, one of them ends up holding a dead token. So every OAuth login saved here must be made **for this board only**. Never upload:
 
 - a login that a Claude Code, Codex or Grok session on any machine uses (for example your own `~/.claude`, `~/.codex` or `~/.grok`);
 - a login that another usage tool, script or agent uses.
@@ -115,6 +117,7 @@ Each card in Settings has an **On/Off** switch, a **Test** button that makes one
 - **ChatGPT, SuperGrok:** click **Log in**. The board shows a sign-in link and a short code: open the link on any device, sign in, enter the code and approve. The page checks every few seconds until you approve, and only while it is open (the one repeating request in the app). These are the same link logins as `codex login --device-auth` and `grok login --device-code`.
   If that ever breaks, upload a file instead. For ChatGPT, run `CODEX_HOME=$(mktemp -d) codex login --device-auth` and upload `$CODEX_HOME/auth.json`. For SuperGrok, run `HOME=$(mktemp -d) grok login` and upload `<that folder>/.grok/auth.json`. Delete the folder afterwards either way.
 - **GLM:** paste an API key from the Z.ai console. You can also enter the plan's end date, so the card warns 7 days ahead.
+- **Nous Portal:** click **Log in**, open the link, sign in to the Nous account that holds the subscription and approve the code within 10 minutes (an expired code reads "code expired or refused": start again). There is no upload fallback: the Hermes CLI keeps its login in a shared file you should not copy.
 - **OpenCode Go:** paste an API key from the OpenCode console, from the workspace that holds the Go subscription. The figures cover the whole subscription; pay-as-you-go (Zen) credits are not included.
 
 ## The 28-day Claude re-login

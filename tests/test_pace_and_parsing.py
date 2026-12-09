@@ -4,7 +4,7 @@ import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app import pace  # noqa: E402
-from app.collectors import claude, codex, glm, grok, opencode  # noqa: E402
+from app.collectors import claude, codex, glm, grok, nous, opencode  # noqa: E402
 
 NOW = 1_800_000_000
 
@@ -74,6 +74,30 @@ class Parsers(unittest.TestCase):
         self.assertEqual(pace.window_seconds(bars[2]), 30 * 86400)  # 15 Nov to 15 Dec
         with self.assertRaises(opencode.CollectorError):
             opencode.parse_usage({})
+
+    def test_nous_gauges(self):
+        r = nous.parse_account({"subscription": {"plan": "Hermes Plus", "monthly_credits": 0, "credits_remaining": 0},
+                                "purchased_credits_remaining": 12.5,
+                                "usage_window": {"gauges": [
+                                    {"id": "day", "scope": "all", "used_bp": 509, "resets_at_ms": 1796874547879},
+                                    {"id": "week", "scope": "all", "used_bp": 145, "resets_at_ms": 1797392947879},
+                                    {"id": "month", "scope": "all", "used_bp": 48, "resets_at_ms": 1799465943000},
+                                    {"id": "x", "scope": "all", "used_bp": True}]}})
+        self.assertEqual([b["name"] for b in r["bars"]], ["1-day", "Weekly", "Month"])
+        self.assertAlmostEqual(r["bars"][0]["pct"], 5.09)
+        self.assertEqual(r["bars"][0]["resets_at"], 1796874547)
+        self.assertEqual(r["bars"][2]["resets_at"] - r["bars"][2]["starts_at"], 31 * 86400)
+        self.assertEqual(r["note"], "Top-up credits $12.50")
+        self.assertEqual(r["plan"], "Hermes Plus")
+
+    def test_nous_credits_plan_and_errors(self):
+        r = nous.parse_account({"subscription": {"monthly_credits": 20, "credits_remaining": 15,
+                                                 "current_period_end": "2027-01-09T03:39:03.000Z"}})
+        self.assertEqual(r["bars"][0]["pct"], 25.0)
+        with self.assertRaises(nous.CollectorError):
+            nous.parse_account({"subscription": {}})
+        with self.assertRaises(nous.CollectorError):
+            nous.parse_account({"error": "unauthorized"})
 
     def test_opencode_month_end(self):
         march31 = 1_806_451_200  # 2027-03-31 00:00 UTC

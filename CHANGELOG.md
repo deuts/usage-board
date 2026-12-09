@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 (2026-12-09)
+
+- New card: Nous Portal (1-day, weekly, month, plus large models when the plan has that allowance), from the portal account endpoint Hermes Agent's `/usage` reads, with the top-up credit balance as a note. Log in from Settings with Hermes's link (device-code) login. Off until a login is saved.
+
 ## 0.2.0 (2026-12-07)
 
 - New card: OpenCode Go (5-hour, weekly, month), from its documented usage endpoint with an API key. The month's pace marker follows the billing date. Off until a key is saved in Settings.

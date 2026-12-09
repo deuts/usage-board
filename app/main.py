@@ -8,7 +8,7 @@ import hmac, json, os, secrets, threading, time
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 
 from . import __version__, pace, store
-from .collectors import KINDS, claude, codex, glm, grok, opencode
+from .collectors import KINDS, claude, codex, glm, grok, nous, opencode
 from .collectors.common import CollectorError
 
 ACCOUNTS = [  # order = card order
@@ -18,6 +18,7 @@ ACCOUNTS = [  # order = card order
     {"id": "grok", "label": "SuperGrok", "kind": "grok"},
     {"id": "glm", "label": "GLM", "kind": "glm"},
     {"id": "opencode", "label": "OpenCode Go", "kind": "opencode"},
+    {"id": "nous", "label": "Nous Portal", "kind": "nous"},
 ]
 KEY_KINDS = {"glm": glm, "opencode": opencode}  # a pasted API key instead of a login
 BY_ID = {a["id"]: a for a in ACCOUNTS}
@@ -190,6 +191,8 @@ def settings():
             hint, exp = (c.get("email") or _mask((c.get("tokens") or {}).get("refresh_token"))), None
         elif a["kind"] == "grok":
             hint, exp = (c.get("email") or _mask(c.get("refresh_token"))), None
+        elif a["kind"] == "nous":
+            hint, exp = _mask(c.get("refresh_token")), None
         else:
             hint, exp = _mask(c.get("key")), None
         rows.append(dict(a, enabled=rec.get("enabled", False), has_creds=bool(c), hint=hint, expires=exp,
@@ -302,13 +305,13 @@ def claude_login_finish(acc_id):
     return redirect(url_for("settings") + "#" + acc_id)
 
 
-# ---------------------------------------------------------------- Settings: link (device-code) login for ChatGPT and Grok
+# ---------------------------------------------------------------- Settings: link (device-code) login for ChatGPT, Grok and Nous
 # The vendors' own CLI flows (`codex login --device-auth`, `grok login --device-code`). While the login page is open its
 # script asks /poll every few seconds whether the user has approved, at most until the code expires. That is the only
 # repeating request in the app, and only during a login.
 
 _pending_devices = {}  # login id -> {"acc", "state", "interval", "next", "expires_at"}
-DEVICE_KINDS = {"codex": codex, "grok": grok}
+DEVICE_KINDS = {"codex": codex, "grok": grok, "nous": nous}
 
 
 @app.get("/settings/<acc_id>/device-login")
